@@ -1,0 +1,11 @@
+``````
+BLAST RESULTS REPORT
+I used BLAST version 2.16.0+ to compare protein sequences against a zebrafish protein database. The database had 53,088 sequences and a total of 38,547,521 amino acid letters. There are 28 query proteins. From the results, most of the matches show moderate similarity between query proteins and database proteins. The lowest percentage match I observed was 21% and the highest was 49%. The bit scores for top match ranged from about 29.3 (lowest) to 263 (highest). Also, the E-values for some proteins were very small, which suggests a strong match, while a few proteins had larger E-values which suggests a weak match.
+
+DIAMOND RESULTS REPORT
+I used DIAMOND to compare protein sequences against a zebrafish protein database. There are 121 query proteins. From the results, most of the matches show moderate to strong similarity between query proteins and database proteins. The lowest percentage match I observed was 21.3% and the highest was 64.0%. The bit scores for top match ranged from about 36.2 (lowest) to 575.0 (highest). Also, the E-values for many proteins were very small, which suggests a strong match, while a few proteins had higher E-values which suggests a weak match relative to the best ones.
+
+COMPARING BLAST AND DIAMOND RESULTS
+I compared the BLAST and DIAMOND results from protein sequences against a zebrafish protein database. The outputs are not the same, mainly because proteins analyzed were different. BLAST had 28 query proteins, while DIAMOND had 121 query proteins, so producing more total matches. In both outputs, most matches show moderate similarity, but DIAMOND shows a wider range. In BLAST, the percentage match ranged from 21% to 49%, while in DIAMOND it ranged from 21.3% to 64%, suggesting DIAMOND included some stronger matches. The bit score range was also higher in DIAMOND (36.2 to 575.0) compared to BLAST (29.3 to 263). For both programs, very small E-values indicate strong matches, and larger E-values indicate weaker matches. Overall, both programs show similar trends like stronger matches have higher bit scores and lower E-values, but the results differ because DIAMOND analyzed more query proteins and reported some higher-scoring, higher-identity matches.
+``````
+
