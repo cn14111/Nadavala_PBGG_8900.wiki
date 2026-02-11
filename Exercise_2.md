@@ -57,11 +57,8 @@ db="/work/pbgg8900/cn14111/zebrafish_diamond"
 prot="/work/pbgg8900/instructor_data/mgProteome.fasta"
 
 diamond makedb --in $zf -d $db
-
 cp $prot.
-
 diamond blastp -q mgProteome.fasta -d $db -o diamond_results.out
-
 ``````
 ``````
 sbatch diamond_script.sh
