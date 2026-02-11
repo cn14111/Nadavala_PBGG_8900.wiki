@@ -7,7 +7,7 @@ ls
 nano script.sh
 cat script.sh
 ``````
-batch script
+Blast batch script
 ``````
 #!/bin/bash
 #SBATCH --job-name=blastHW              # Job name (testBowtie2)
