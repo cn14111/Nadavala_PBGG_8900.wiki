@@ -220,8 +220,21 @@ sbatch mapping.sh
 
 sacct
 ``````
+``````
+##Homework
+# convert BAM to SAM
 
+module load SAMtools/1.21-GCC-13.3.0
+samtools view -h SRR7774165_sorted.bam > SRR7774165.sam
 
+# Mapping percentage
+samtools flagstat SRR7774165_sorted.bam > mapping_stats.txt
+
+# To see the result
+cat mapping_stats.txt
+
+## Total of 75.12% of reads were successfully mapped to the reference genome.
+``````
 
 
 
