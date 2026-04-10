@@ -159,11 +159,13 @@ sacct
 ``````
 Step-6: download reference genome (chocolate genome)
 
+mkdir 06_ref_genome
+
 curl --cookie jgi_session=/api/sessions/edb253f47ac230535ad4815aaa83308b --output download.20260406.121527.zip -d "{\"ids\":{\"Phytozome-523\":{\"file_ids\":[\"5cf92244ee2d26b76f024773\"],\"top_hit\":\"5cf92240ee2d26b76f024769\"}},\"api_version\":\"2\"}" -H "Content-Type: application/json" https://files-download.jgi.doe.gov/filedownload/
 
-## or copy the file from the instructor data
-mkdir 06_Mapping
-cp /work/pbgg8900/instructor_data/Chocolate_Genome/Tcacao_523_v2.Chrom.0.fa /06_Mapping/
+## or copy the file (reference genome) from the instructor data
+mkdir 07_Mapping
+cp /work/pbgg8900/instructor_data/Chocolate_Genome/Tcacao_523_v2.Chrom.0.fa /07_Mapping/
 
 # copy the trimmed files to mapping folder from 03_trimmed folder
 
@@ -174,7 +176,7 @@ ls -l
 ``````
 # Index the reference genome
 
-cd 06_Mapping/
+cd 07_Mapping/
 
 # Module load BWA and SAMtools
 
@@ -235,6 +237,173 @@ cat mapping_stats.txt
 
 ## Total of 75.12% of reads were successfully mapped to the reference genome.
 ``````
+``````
+## step-8: create a GATK folder
+
+cd 08_GATK
+cp /scratch/cn14111/variant_calling/07_mapping/SRR7774165_sorted.bam . 
+module load SAMtools/1.21-GCC-13.3.0
+samtools flagstat SRR7774165_sorted.bam > SRR7774165_sorted.stats
+(## give mapping percentage)
+less SRR7774165_sorted.stats 
+(## see the result)
+
+# Copy the mapped_trimmed files from 07_mapping folder to 08_GATK folder
+
+cp /scratch/cn14111/variant_calling/07_mapping/SRR7774165_trimmed_R1.fastq .
+cp /scratch/cn14111/variant_calling/07_mapping/SRR7774165_trimmed_R2.fastq .
+
+``````
+``````
+# Adding Read groups
+head -n1 SRR7774165_trimmed_R1.fastq | cut -f 1 -d ' '
+head -n1 SRR7774165_trimmed_R2.fastq | cut -f 1 -d ' '
+
+# Run Picard
+
+nano picard.sh
+
+#!/bin/bash
+#SBATCH --job-name=picard
+#SBATCH --partition=batch
+#SBATCH --account=pbgg8900
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=32G
+#SBATCH --time=04:00:00
+#SBATCH --output=picard_%j.out
+#SBATCH --mail-user=cn14111@uga.edu
+#SBATCH --mail-type=END,FAIL
+
+cd /scratch/cn14111/variant_calling/08_mapping
+
+module purge
+ml picard/3.3.0-Java-17
+java -jar $EBROOTPICARD/picard.jar \
+                AddOrReplaceReadGroups \
+                I=SRR7774165_sorted.bam \
+                O=Final_SRR7774165_sorted_read_groups.bam \
+                RGSM=SRR7774165 \
+                RGLB=SRR7774165 \
+                RGPL=illumina \
+                RGPU=@SRR7774165.1
+
+sbatch picard.sh
+
+# Index picard output
+samtools index Final_SRR7774165_sorted_read_groups.bam
+
+``````
+``````
+# Remove and sort Duplicates
+
+nano duplicates.sh
+
+#!/bin/bash
+#SBATCH --job-name=duplicates
+#SBATCH --partition=batch
+#SBATCH --account=pbgg8900
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=32G
+#SBATCH --time=04:00:00
+#SBATCH --output=duplicates_%j.out
+#SBATCH --mail-user=cn14111@uga.edu
+#SBATCH --mail-type=END,FAIL
+
+cd /scratch/cn14111/variant_calling/08_GATK
+
+module purge
+module load GATK/4.6.0.0-GCCcore-13.2.0-Java-17
+gatk MarkDuplicatesSpark \
+        -I Final_SRR7774165_sorted_read_groups.bam \
+        -M Final_SRR7774165_metrics_dup.txt \
+        -O Final_SRR7774165_sorted_dup_reads.bam
+
+sbatch duplicates.sh
+
+# Index bam file
+samtools index Final_SRR7774165_sorted_dup_reads.bam
+
+``````
+``````
+# Alignment metrics
+
+# Copy the reference genome from 07_mapping folder to 08_GATK folder
+cp /scratch/cn14111/variant_calling/07_mapping/Tcacao_523_v2.Chrom.0.fa .
+
+nano alignment_metrics.sh
+
+#!/bin/bash
+#SBATCH --job-name=alignment_metrics
+#SBATCH --partition=batch
+#SBATCH --account=pbgg8900
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=32G
+#SBATCH --time=04:00:00
+#SBATCH --output=alignment_metrics_%j.out
+#SBATCH --mail-user=cn14111@uga.edu
+#SBATCH --mail-type=END,FAIL
+
+cd /scratch/cn14111/variant_calling/08_GATK
+
+module purge
+ml picard/3.3.0-Java-17
+java -jar $EBROOTPICARD/picard.jar CollectAlignmentSummaryMetrics \
+        R= Tcacao_523_v2.Chrom.0.fa\
+        INPUT=Final_SRR7774165_sorted_dup_reads.bam \
+        OUTPUT=Final_SRR7774165_Alignment_metrics.txt
+
+sbatch alignment_metrics.sh
+
+sacct
+
+``````
+``````
+# Calling Variant
+
+nano variant_calling.sh
+
+#!/bin/bash
+#SBATCH --job-name=variant_calling
+#SBATCH --partition=batch
+#SBATCH --account=pbgg8900
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=32G
+#SBATCH --time=10:00:00
+#SBATCH --output=variant_calling_%j.out
+#SBATCH --mail-user=cn14111@uga.edu
+#SBATCH --mail-type=END,FAIL
+
+cd /scratch/cn14111/variant_calling/08_GATK
+
+module purge
+module load GATK/4.6.0.0-GCCcore-13.2.0-Java-17
+module load SAMtools/1.21-GCC-13.3.0
+
+gatk CreateSequenceDictionary -R Tcacao_523_v2.Chrom.0.fa
+samtools faidx Tcacao_523_v2.Chrom.0.fa
+
+gatk HaplotypeCaller \
+        -R Tcacao_523_v2.Chrom.0.fa \
+        -I Final_SRR7774165_sorted_dup_reads.bam \
+        -O Final_SRR7774165_Variant_raw.vcf
+
+sbatch variant_calling.sh
+
+``````
+
+
+
+``````
+
+
+
+
+
+
 
 
 
