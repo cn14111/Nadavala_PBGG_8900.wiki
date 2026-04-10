@@ -397,11 +397,6 @@ sbatch variant_calling.sh
 
 
 
-``````
-
-
-
-
 
 
 
