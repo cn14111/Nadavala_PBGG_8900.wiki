@@ -753,7 +753,7 @@ nano maf.sh
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=32G
-#SBATCH --time=04:00:00
+#SBATCH --time=10:00:00
 #SBATCH --output=step23_maf_missing_%j.out
 #SBATCH --mail-user=cn14111@uga.edu
 #SBATCH --mail-type=END,FAIL
