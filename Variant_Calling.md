@@ -393,14 +393,385 @@ gatk HaplotypeCaller \
 
 sbatch variant_calling.sh
 
+sacct
+``````
+``````
+# Extracting SNPs and INDELS
+
+nano extract_SNPs_and_INDELS.sh
+
+#!/bin/bash
+#SBATCH --job-name=extract_SNPs_and_INDELS
+#SBATCH --partition=batch
+#SBATCH --account=pbgg8900
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=32G
+#SBATCH --time=08:00:00
+#SBATCH --output=extract_SNPs_and_INDELS_%j.out
+#SBATCH --mail-user=cn14111@uga.edu
+#SBATCH --mail-type=END,FAIL
+
+cd /scratch/cn14111/variant_calling/08_GATK
+
+module purge
+module load GATK/4.6.0.0-GCCcore-13.2.0-Java-17
+
+gatk SelectVariants \
+    -R Tcacao_523_v2.Chrom.0.fa \
+    -V Final_SRR7774165_Variant_raw.vcf \
+    -select-type SNP \
+    -O Final_SRR7774165_SNP_raw.vcf
+
+gatk SelectVariants \
+    -R Tcacao_523_v2.Chrom.0.fa \
+    -V Final_SRR7774165_Variant_raw.vcf \
+    -select-type INDEL \
+    -O Final_SRR7774165_INDEL_raw.vcf
+
+sbatch extract_SNPs_and_INDELS.sh
+
+sacct
 ``````
 
+``````
+# Filter SNPs and INDELS
+
+nano filter_SNPs_and_INDELS.sh
+
+#!/bin/bash
+#SBATCH --job-name=filter_SNPs_and_INDELS
+#SBATCH --partition=batch
+#SBATCH --account=pbgg8900
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=32G
+#SBATCH --time=10:00:00
+#SBATCH --output=filter_SNPs_and_INDELS_%j.out
+#SBATCH --mail-user=cn14111@uga.edu
+#SBATCH --mail-type=END,FAIL
+
+cd /scratch/cn14111/variant_calling/08_GATK
+
+module purge
+module load GATK/4.6.0.0-GCCcore-13.2.0-Java-17
+
+gatk VariantFiltration \
+    -R Tcacao_523_v2.Chrom.0.fa \
+    -V Final_SRR7774165_SNP_raw.vcf \
+    -O Final_SRR7774165_SNP_filtered.vcf \
+    -filter-name "QD_filter" -filter-expression "QD < 2.0" \
+    -filter-name "FS_filter" -filter-expression "FS > 60.0" \
+    -filter-name "MQ_filter" -filter-expression "MQ < 40.0" \
+    -filter-name "SOR_filter" -filter-expression "SOR > 4.0"
+
+gatk VariantFiltration \
+    -R Tcacao_523_v2.Chrom.0.fa \
+    -V Final_SRR7774165_INDEL_raw.vcf \
+    -O Final_SRR7774165_INDEL_filtered.vcf \
+    -filter-name "QD_filter" -filter-expression "QD < 2.0" \
+    -filter-name "FS_filter" -filter-expression "FS > 200.0" \
+    -filter-name "SOR_filter" -filter-expression "SOR > 10.0"
+
+sbatch filter_SNPs_and_INDELS.sh
+
+sacct
+``````
+``````
+# Remove filtered variants
+
+nano filtered_variants.sh
+
+#!/bin/bash
+#SBATCH --job-name=filtered_variants
+#SBATCH --partition=batch
+#SBATCH --account=pbgg8900
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=32G
+#SBATCH --time=10:00:00
+#SBATCH --output=filtered_variants_%j.out
+#SBATCH --mail-user=cn14111@uga.edu
+#SBATCH --mail-type=END,FAIL
+
+cd /scratch/cn14111/variant_calling/08_GATK
+
+module purge
+module load GATK/4.6.0.0-GCCcore-13.2.0-Java-17
+
+gatk SelectVariants \
+    --exclude-filtered \
+    -V Final_SRR7774165_SNP_filtered.vcf \
+    -O Final_SRR7774165_BR_SNP_filtered.vcf
+
+gatk SelectVariants \
+    --exclude-filtered \
+    -V Final_SRR7774165_INDEL_filtered.vcf \
+    -O Final_SRR7774165_BR_INDEL_filtered.vcf
 
 
+sbatch filtered_variants.sh 
 
+sacct
+``````
+``````
+# Base Recalibration
 
+nano base_recalibration.sh
 
+#!/bin/bash
+#SBATCH --job-name=base_recalibration
+#SBATCH --partition=batch
+#SBATCH --account=pbgg8900
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=32G
+#SBATCH --time=10:00:00
+#SBATCH --output=base_recalibration_%j.out
+#SBATCH --mail-user=cn14111@uga.edu
+#SBATCH --mail-type=END,FAIL
 
+cd /scratch/cn14111/variant_calling/08_GATK
+
+module purge
+module load GATK/4.6.0.0-GCCcore-13.2.0-Java-17
+
+gatk BaseRecalibrator \
+    -R Tcacao_523_v2.Chrom.0.fa \
+    -I Final_SRR7774165_sorted_dup_reads.bam \
+    --known-sites Final_SRR7774165_BR_SNP_filtered.vcf \
+    --known-sites Final_SRR7774165_BR_INDEL_filtered.vcf \
+    -O Final_SRR7774165_Recalibration_data.table
+
+sbatch base_recalibration.sh
+
+sacct
+
+``````
+``````
+# Apply Base Recalibration
+
+nano apply_base_recalibration.sh
+
+#!/bin/bash
+#SBATCH --job-name=apply_base_recalibration
+#SBATCH --partition=batch
+#SBATCH --account=pbgg8900
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=32G
+#SBATCH --time=10:00:00
+#SBATCH --output=apply_base_recalibration_%j.out
+#SBATCH --mail-user=cn14111@uga.edu
+#SBATCH --mail-type=END,FAIL
+
+cd /scratch/cn14111/variant_calling/08_GATK
+
+module purge
+module load GATK/4.6.0.0-GCCcore-13.2.0-Java-17
+
+gatk ApplyBQSR \
+    -R Tcacao_523_v2.Chrom.0.fa \
+    -I Final_SRR7774165_sorted_dup_reads.bam \
+    --bqsr-recal-file Final_SRR7774165_recalibration_data.table \
+    -O Final_SRR7774165_BR_reads.bam
+
+sbatch apply_base_recalibration.sh
+
+sacct
+``````
+``````
+# Variant calling after recalibration
+
+nano variant_calling_after_recalibration.sh
+
+#!/bin/bash
+#SBATCH --job-name=variant_calling_after_recalibration
+#SBATCH --partition=batch
+#SBATCH --account=pbgg8900
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=32G
+#SBATCH --time=10:00:00
+#SBATCH --output=variant_calling_after_recalibration_%j.out
+#SBATCH --mail-user=cn14111@uga.edu
+#SBATCH --mail-type=END,FAIL
+
+cd /scratch/cn14111/variant_calling/08_GATK
+
+module purge
+module load GATK/4.6.0.0-GCCcore-13.2.0-Java-17
+
+gatk HaplotypeCaller \
+    -R Tcacao_523_v2.Chrom.0.fa \
+    -I Final_SRR7774165_BR_reads.bam \
+    -O Final_SRR7774165_BR_Variant_raw.g.vcf \
+    -ERC GVCF
+
+sbatch variant_calling_after_recalibration.sh
+
+sacct
+``````
+
+``````
+# Joint genotyping (step-20)
+
+nano joint_genotyping.sh
+
+#!/bin/bash
+#SBATCH --job-name=joint_genotyping
+#SBATCH --partition=batch
+#SBATCH --account=pbgg8900
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=32G
+#SBATCH --time=10:00:00
+#SBATCH --output=joint_genotyping_%j.out
+#SBATCH --mail-user=cn14111@uga.edu
+#SBATCH --mail-type=END,FAIL
+
+cd /scratch/cn14111/variant_calling/08_GATK
+
+module purge
+module load GATK/4.6.0.0-GCCcore-13.2.0-Java-17
+
+gatk GenomicsDBImport \
+    --genomicsdb-workspace-path my_database \
+    --intervals Chromosome_1
+    --intervals Chromosome_2
+    --intervals Chromosome_3
+    --intervals Chromosome_4
+    --intervals Chromosome_5
+    --intervals Chromosome_6
+    --intervals Chromosome_7
+    --intervals Chromosome_8
+    --intervals Chromosome_9
+    --intervals Chromosome_10
+    --variant Final_SRR7774165_BR_Variant_raw.g.vcf
+
+gatk GenotypeGVCFs \
+    -R Tcacao_523_v2.Chrom.0.fa \
+    -V gendb://my_database \
+    -O Final_All_sample.vcf
+
+sbatch joint_genotyping.sh
+
+sacct
+``````
+
+``````
+# Reextract SNPs and INDELS (step-21)
+
+nano reextract_SNPs_and_INDELS.sh
+
+#!/bin/bash
+#SBATCH --job-name=reextract_SNPs_and_INDELS
+#SBATCH --partition=batch
+#SBATCH --account=pbgg8900
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=32G
+#SBATCH --time=10:00:00
+#SBATCH --output=reextract_SNPs_and_INDELS_%j.out
+#SBATCH --mail-user=cn14111@uga.edu
+#SBATCH --mail-type=END,FAIL
+
+cd /scratch/cn14111/variant_calling/08_GATK
+
+module purge
+module load GATK/4.6.0.0-GCCcore-13.2.0-Java-17
+
+gatk SelectVariants \
+    -R Tcacao_523_v2.Chrom.0.fa \
+    -V Final_All_sample.vcf \
+    -select-type SNP \
+    -O All_sample_final_SNP.vcf
+
+gatk SelectVariants \
+    -R Tcacao_523_v2.Chrom.0.fa \
+    -V Final_All_sample.vcf \
+    -select-type INDEL \
+    -O All_sample_final_INDEL.vcf
+
+sbatch reextract_SNPs_and_INDELS.sh
+
+sacct
+``````
+``````
+# Refilter SNPs and INDELS (step-22)
+
+nano refilter_SNPs_and_INDELS.sh
+
+#!/bin/bash
+#SBATCH --job-name=refilter_SNPs_and_INDELS
+#SBATCH --partition=batch
+#SBATCH --account=pbgg8900
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=32G
+#SBATCH --time=10:00:00
+#SBATCH --output=refilter_SNPs_and_INDELS_%j.out
+#SBATCH --mail-user=cn14111@uga.edu
+#SBATCH --mail-type=END,FAIL
+
+cd /scratch/cn14111/variant_calling/08_GATK
+
+module purge
+module load GATK/4.6.0.0-GCCcore-13.2.0-Java-17
+
+gatk VariantFiltration \
+    -R Tcacao_523_v2.Chrom.0.fa \
+    -V All_sample_final_SNP.vcf \
+    -O All_sample_final_SNP_filtered.vcf \
+    -filter-name "QD_filter" -filter-expression "QD < 2.0" \
+    -filter-name "FS_filter" -filter-expression "FS > 60.0" \
+    -filter-name "MQ_filter" -filter-expression "MQ < 40.0" \
+    -filter-name "SOR_filter" -filter-expression "SOR > 4.0"
+
+gatk VariantFiltration \
+    -R Tcacao_523_v2.Chrom.0.fa \
+    -V All_sample_final_INDEL.vcf \
+    -O All_sample_final_INDEL_filtered.vcf \
+    -filter-name "QD_filter" -filter-expression "QD < 2.0" \
+    -filter-name "FS_filter" -filter-expression "FS > 200.0" \
+    -filter-name "SOR_filter" -filter-expression "SOR > 10.0"
+
+sbatch refilter_SNPs_and_INDELS.sh
+
+sacct
+``````
+
+``````
+# Filter VCF for missing data and Minor allele frequency (maf)
+(step-23)
+nano maf.sh
+
+#!/bin/bash
+#SBATCH --job-name=step23_maf_missing
+#SBATCH --partition=batch
+#SBATCH --account=pbgg8900
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=32G
+#SBATCH --time=04:00:00
+#SBATCH --output=step23_maf_missing_%j.out
+#SBATCH --mail-user=cn14111@uga.edu
+#SBATCH --mail-type=END,FAIL
+
+cd /scratch/cn14111/variant_calling/08_GATK
+
+module purge
+module load BCFtools/1.21-GCC-13.3.0
+
+bcftools view \
+    -i 'F_MISSING<=0.5 && MAF>=0.05' \
+    All_sample_final_SNP.vcf \
+    -o All_sample_50_MAF_filtered.vcf
+
+sbatch maf.sh
+
+sacct
+``````
 
 
 
